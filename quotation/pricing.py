@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-import sys
 from typing import Any
 
 from quotation.catalog import load_catalog
@@ -9,12 +7,12 @@ from quotation.catalog import load_catalog
 class QuoteError(ValueError):
     """Invalid quotation input (understandable message, no quote is produced)."""
 
-def calculate_quote(items: list[dict[str, Any]], rule_version: str = "HP-V1") -> dict[str, Any]:
-    """Calculate a HansePack quotation with HP-V1 rule version (deterministic).
+def calculate_quote(items: list[dict[str, Any]], rule_version: str = "HP-V2") -> dict[str, Any]:
+    """Calculate a HansePack quotation with HP-V2 rule version (deterministic).
 
     Args:
         items: List of items to quote, each item is a dict with keys: sku (str), quantity (int)
-        rule_version: Rule version to use (must be "HP-V1")
+        rule_version: Rule version to use (must be "HP-V2")
 
     Returns:
         dict with keys: currency, rule_version, lines, goods_net_cents, shipping_cents, total_cents
@@ -24,8 +22,8 @@ def calculate_quote(items: list[dict[str, Any]], rule_version: str = "HP-V1") ->
     """
 
     # Validate rule version
-    if rule_version != "HP-V1":
-        raise QuoteError(f"Rule version {rule_version} is not supported. Only HP-V1 is allowed.")
+    if rule_version != "HP-V2":
+        raise QuoteError(f"Rule version {rule_version} is not supported. Only HP-V2 is allowed.")
 
     # Validate input items
     if not isinstance(items, list) or not (1 <= len(items) <= 3):
@@ -49,9 +47,6 @@ def calculate_quote(items: list[dict[str, Any]], rule_version: str = "HP-V1") ->
         quantity = item.get("quantity")
 
         # Check for missing keys
-        if not isinstance(item, dict):
-            raise QuoteError("Each quotation item must be an object with 'sku' and 'quantity'.")
-
         if not isinstance(sku, str) or not sku or quantity is None:
             raise QuoteError("Item missing required keys: sku or quantity.")
 
@@ -102,7 +97,10 @@ def calculate_quote(items: list[dict[str, Any]], rule_version: str = "HP-V1") ->
         })
 
     # Calculate shipping
-    shipping_cents = 1200 if goods_net_cents < 50000 else 0
+    if goods_net_cents < 40000:
+        shipping_cents = 1500
+    else:
+        shipping_cents = 0
 
     # Calculate total
     total_cents = goods_net_cents + shipping_cents
@@ -110,7 +108,7 @@ def calculate_quote(items: list[dict[str, Any]], rule_version: str = "HP-V1") ->
     # Return result
     return {
         "currency": "EUR",
-        "rule_version": "HP-V1",
+        "rule_version": "HP-V2",
         "lines": lines,
         "goods_net_cents": goods_net_cents,
         "shipping_cents": shipping_cents,
@@ -118,28 +116,10 @@ def calculate_quote(items: list[dict[str, Any]], rule_version: str = "HP-V1") ->
     }
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry point: print JSON quotation to stdout or error to stderr."""
-    args = sys.argv[1:] if argv is None else argv
-    if len(args) != 1:
-        print("Fehler: Exactly one JSON argument expected.", file=sys.stderr)
-        return 2
+    """CLI entry point; the command line handling lives in quotation.cli (human-written, no Factory change)."""
+    from quotation.cli import main as cli_main
 
-    try:
-        payload = json.loads(args[0])
-        if isinstance(payload, dict) and "items" in payload:
-            items = payload["items"]
-            rule_version = payload.get("rule_version", "HP-V1")
-        else:
-            items = payload
-            rule_version = "HP-V1"
-        result = calculate_quote(items, rule_version=rule_version)
-    except (json.JSONDecodeError, QuoteError, TypeError, ValueError) as exc:
-        print(f"Fehler: {exc}", file=sys.stderr)
-        return 2
-
-    print(json.dumps(result, indent=2))
-    return 0
-
+    return cli_main(argv)
 
 if __name__ == "__main__":
     raise SystemExit(main())
