@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-import sys
 from typing import Any
 
 from quotation.catalog import load_catalog
@@ -118,27 +116,10 @@ def calculate_quote(items: list[dict[str, Any]], rule_version: str = "HP-V1") ->
     }
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry point: print JSON quotation to stdout or error to stderr."""
-    args = sys.argv[1:] if argv is None else argv
-    if len(args) != 1:
-        print("Fehler: Exactly one JSON argument expected.", file=sys.stderr)
-        return 2
+    """CLI entry point; the command line handling lives in quotation.cli (human-written, no Factory change)."""
+    from quotation.cli import main as cli_main
 
-    try:
-        payload = json.loads(args[0])
-        if isinstance(payload, dict) and "items" in payload:
-            items = payload["items"]
-            rule_version = payload.get("rule_version", "HP-V1")
-        else:
-            items = payload
-            rule_version = "HP-V1"
-        result = calculate_quote(items, rule_version=rule_version)
-    except (json.JSONDecodeError, QuoteError, TypeError, ValueError) as exc:
-        print(f"Fehler: {exc}", file=sys.stderr)
-        return 2
-
-    print(json.dumps(result, indent=2))
-    return 0
+    return cli_main(argv)
 
 
 if __name__ == "__main__":
