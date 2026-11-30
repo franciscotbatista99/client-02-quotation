@@ -1,4 +1,4 @@
-"""HP-AC05 / HP-AC06 – small web UI (Session 7). Runs the real local server on a free port.
+"""HP-AC05 / HP-AC06 / HP-AC08 – small web UI (Session 7, HP-V2 since Session 8). Runs the real local server on a free port.
 
 - Every input reaches the Python business logic: invalid cases E01–E10 come back as an error, never as a quote.
 - POST /api/quote returns exactly quotation.export.quote_to_json(calculate_quote(...)) – the page renders and
@@ -62,7 +62,7 @@ def test_hp_ac05_api_returns_customer_values(base_url, case_id):
     status, text = request(base_url + "/api/quote", VALID[case_id]["input"])
     assert status == 200
     data = json.loads(text)
-    expected = VALID[case_id]["expected"]["HP-V1"]
+    expected = VALID[case_id]["expected"]["HP-V2"]
     assert {k: data[k] for k in expected} == expected
     fields = VALID[case_id]["expected_lines"][0].keys()
     assert [{k: line[k] for k in fields} for line in data["lines"]] == VALID[case_id]["expected_lines"]

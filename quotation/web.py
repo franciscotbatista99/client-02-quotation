@@ -146,7 +146,8 @@ def handle_quote(body: bytes) -> tuple[int, str]:
     if not isinstance(payload, dict) or "items" not in payload:
         return HTTPStatus.BAD_REQUEST, json.dumps({"error": "Expected a JSON object with 'items'."})
     try:
-        quote = calculate_quote(payload["items"], rule_version=payload.get("rule_version", "HP-V1"))
+        options = {"rule_version": payload["rule_version"]} if "rule_version" in payload else {}
+        quote = calculate_quote(payload["items"], **options)  # default = currently delivered rule version
     except QuoteError as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, json.dumps({"error": str(exc)}, ensure_ascii=False)
     return HTTPStatus.OK, quote_to_json(quote)
